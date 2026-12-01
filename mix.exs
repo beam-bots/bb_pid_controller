@@ -74,7 +74,7 @@ defmodule BB.PID.Controller.MixProject do
   # Run "mix help deps" to learn about dependencies.
   defp deps do
     [
-      {:bb, bb_dep("~> 0.31")},
+      {:bb, bb_dep("~> 0.35")},
       {:nx, "~> 0.12 or ~> 1.0"},
 
       # dev/test
