@@ -4,6 +4,7 @@
 
 defmodule Mix.Tasks.BbPidController.InstallTest do
   use ExUnit.Case
+  import ExUnit.CaptureIO
   import Igniter.Test
 
   @moduletag :igniter
@@ -51,7 +52,17 @@ defmodule Mix.Tasks.BbPidController.InstallTest do
       |> assert_has_patch("lib/test/robot.ex", """
       + |    group :config do
       + |      group :pid do
-      + |        param :kp, type: :float, default: 1.0, doc: "Proportional gain"
+      + |        param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      """)
+    end
+
+    test "bounds every gain at zero" do
+      project_with_robot()
+      |> Igniter.compose_task("bb_pid_controller.install")
+      |> assert_has_patch("lib/test/robot.ex", """
+      + |        param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      + |        param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      + |        param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
       """)
     end
 
@@ -82,6 +93,24 @@ defmodule Mix.Tasks.BbPidController.InstallTest do
     end
   end
 
+  describe "generated robot" do
+    test "compiles without warnings after one install" do
+      project_with_robot()
+      |> Igniter.compose_task("bb_pid_controller.install", ["--name", "shoulder_pid"])
+      |> apply_igniter!()
+      |> assert_robot_compiles()
+    end
+
+    test "compiles without warnings after two installs with different names" do
+      project_with_robot()
+      |> Igniter.compose_task("bb_pid_controller.install", ["--name", "shoulder_pid"])
+      |> apply_igniter!()
+      |> Igniter.compose_task("bb_pid_controller.install", ["--name", "elbow_pid"])
+      |> apply_igniter!()
+      |> assert_robot_compiles()
+    end
+  end
+
   describe "idempotency" do
     test "running twice produces no further changes" do
       project_with_robot()
@@ -90,5 +119,20 @@ defmodule Mix.Tasks.BbPidController.InstallTest do
       |> Igniter.compose_task("bb_pid_controller.install")
       |> assert_unchanged()
     end
+  end
+
+  defp assert_robot_compiles(igniter) do
+    robot_source =
+      igniter.rewrite
+      |> Rewrite.source!("lib/test/robot.ex")
+      |> Rewrite.Source.get(:content)
+      |> String.replace(
+        "defmodule Test.Robot do",
+        "defmodule InstalledPidRobot#{System.unique_integer([:positive])} do"
+      )
+
+    warnings = capture_io(:stderr, fn -> Code.eval_string(robot_source) end)
+
+    assert warnings == ""
   end
 end

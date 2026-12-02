@@ -87,14 +87,15 @@ Treat it as a binary search, because that's what it is. Each gain has a plausibl
 
 Four confident jumps will beat twenty timid nudges, and every one of them tells you something.
 
-This is also the argument for declaring your gains as BB parameters:
+This is also why the installer declares your gains as BB parameters:
 
 ```elixir
-controller :shoulder_pid, {BB.PID.Controller,
-  kp: param([:shoulder, :kp]),
-  kd: param([:shoulder, :kd]),
-  # ...
-}
+controller :shoulder_pid,
+           {BB.PID.Controller,
+            kp: param([:config, :shoulder_pid, :kp]),
+            ki: param([:config, :shoulder_pid, :ki]),
+            kd: param([:config, :shoulder_pid, :kd]),
+            ...}
 ```
 
 Parameters can be changed on a running robot, so you can try a value, watch what happens, and try another without a rebuild. If each attempt costs you a firmware build you'll try about four of them. This way you'll try forty, and forty is roughly what it takes.

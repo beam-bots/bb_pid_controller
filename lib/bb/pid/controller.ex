@@ -32,30 +32,61 @@ defmodule BB.PID.Controller do
 
   ## Example Usage
 
-      defmodule MyRobot do
+  `mix igniter.install bb_pid_controller --name shoulder_pid` adds the controller
+  and its parameter group; you fill in the topics for your joint:
+
+      defmodule MyRobot.Robot do
         use BB
 
-        controller :shoulder_pid, {BB.PID.Controller,
-          kp: 2.0, ki: 0.1, kd: 0.05,
-          output_min: -1.0, output_max: 1.0,
+        controllers do
+          controller :shoulder_pid,
+                     {BB.PID.Controller,
+                      kp: param([:config, :shoulder_pid, :kp]),
+                      ki: param([:config, :shoulder_pid, :ki]),
+                      kd: param([:config, :shoulder_pid, :kd]),
+                      output_min: -1.0,
+                      output_max: 1.0,
+                      setpoint_topic: [:actuator, :base_link, :shoulder, :pid],
+                      setpoint_message: BB.Message.Actuator.Command.Position,
+                      setpoint_path: [:position],
+                      measurement_topic: [:sensor, :base_link, :shoulder, :encoder],
+                      measurement_message: BB.Message.Sensor.JointState,
+                      measurement_path: [:positions, 0],
+                      output_topic: [:actuator, :base_link, :shoulder, :motor],
+                      output_message: BB.Message.Actuator.Command.Velocity,
+                      output_field: :velocity,
+                      output_frame_id: :shoulder,
+                      rate: 100}
+        end
 
-          setpoint_topic: [:actuator, :base_link, :shoulder, :pid],
-          setpoint_message: BB.Message.Actuator.Command.Position,
-          setpoint_path: [:position],
+        parameters do
+          group :config do
+            group :shoulder_pid do
+              param :kp, type: :float, default: 2.0, min: 0.0, doc: "Proportional gain"
+              param :ki, type: :float, default: 0.1, min: 0.0, doc: "Integral gain"
+              param :kd, type: :float, default: 0.05, min: 0.0, doc: "Derivative gain"
+            end
+          end
+        end
 
-          measurement_topic: [:sensor, :base_link, :shoulder, :encoder],
-          measurement_message: BB.Message.Sensor.JointState,
-          measurement_path: [:positions, 0],
+        topology do
+          link :base_link do
+            joint :shoulder do
+              type :revolute
 
-          output_topic: [:actuator, :base_link, :shoulder, :servo],
-          output_message: BB.Message.Actuator.Command.Velocity,
-          output_field: :velocity,
-          output_frame_id: :shoulder,
+              limit lower: ~u(-90 degree),
+                    upper: ~u(90 degree),
+                    velocity: ~u(90 degree_per_second),
+                    effort: ~u(2 newton_meter)
 
-          rate: 100
-        }
+              actuator :motor, MyMotorDriver
+              sensor :encoder, MyEncoder
 
-        # ... rest of robot definition
+              link :upper_arm do
+              end
+            end
+          end
+        end
       end
 
   ## Path Extraction
@@ -285,9 +316,19 @@ defmodule BB.PID.Controller do
     end)
   end
 
+  # Actuators refuse a command without the current arm epoch. `BB.Actuator`'s
+  # send functions would stamp it, but they're tied to one message type and an
+  # actuator's address, while the output here is any message on any topic. An
+  # unarmed robot has no epoch, and the actuator refuses the command either way.
   defp build_output_message(output_value, state) do
-    BB.Message.new!(state.output_message, state.output_frame_id, [
-      {state.output_field, output_value}
-    ])
+    message =
+      BB.Message.new!(state.output_message, state.output_frame_id, [
+        {state.output_field, output_value}
+      ])
+
+    case BB.Safety.epoch(state.bb.robot) do
+      {:ok, epoch} -> %{message | arm_epoch: epoch}
+      :error -> message
+    end
   end
 end

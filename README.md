@@ -29,77 +29,93 @@ This library provides a `BB.Controller` implementation that subscribes to config
 
 ## Installation
 
-Add `bb_pid_controller` to your list of dependencies in `mix.exs`:
+Install it into a Beam Bots project with Igniter, naming the controller:
 
-```elixir
-def deps do
-  [
-    {:bb_pid_controller, "~> 0.3.3"}
-  ]
-end
+```sh
+mix igniter.install bb_pid_controller --name shoulder_pid
 ```
 
 ## Requirements
 
-- BB framework (`~> 0.16`)
+- BB framework (`~> 0.35`)
 
 ## Usage
 
-Define a PID controller in your robot DSL:
+The installer adds a controller to your robot, with its gains wired to a `[:config, :shoulder_pid]` parameter group so you can tune them at runtime:
 
 ```elixir
-defmodule MyRobot do
-  use BB
+controllers do
+  controller :shoulder_pid,
+             {BB.PID.Controller,
+              kp: param([:config, :shoulder_pid, :kp]),
+              ki: param([:config, :shoulder_pid, :ki]),
+              kd: param([:config, :shoulder_pid, :kd]),
+              output_min: -1.0,
+              output_max: 1.0,
+              setpoint_topic: [:TODO],
+              setpoint_message: BB.Message.Actuator.Command.Position,
+              setpoint_path: [:position],
+              measurement_topic: [:TODO],
+              measurement_message: BB.Message.Sensor.JointState,
+              measurement_path: [:positions, 0],
+              output_topic: [:TODO],
+              output_message: BB.Message.Actuator.Command.Velocity,
+              output_field: :velocity,
+              output_frame_id: :TODO,
+              rate: 100}
+end
 
-  controller :shoulder_pid, {BB.PID.Controller,
-    kp: 2.0, ki: 0.1, kd: 0.05,
-    output_min: -1.0, output_max: 1.0,
-
-    # Subscribe to position commands
-    setpoint_topic: [:actuator, :base_link, :shoulder, :pid],
-    setpoint_message: BB.Message.Actuator.Command.Position,
-    setpoint_path: [:position],
-
-    # Subscribe to encoder feedback
-    measurement_topic: [:sensor, :base_link, :shoulder, :encoder],
-    measurement_message: BB.Message.Sensor.JointState,
-    measurement_path: [:positions, 0],
-
-    # Publish velocity commands to servo
-    output_topic: [:actuator, :base_link, :shoulder, :servo],
-    output_message: BB.Message.Actuator.Command.Velocity,
-    output_field: :velocity,
-    output_frame_id: :shoulder,
-
-    rate: 100
-  }
-
-  topology do
-    link :base_link do
-      joint :shoulder, type: :revolute do
-        link :upper_arm do
-        end
-      end
+parameters do
+  group :config do
+    group :shoulder_pid do
+      param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
     end
   end
 end
 ```
 
-## Sending Setpoints
-
-Send position setpoints to the PID controller via pubsub:
+Replace the `:TODO`s with the joint you want to control. For a `shoulder` joint with a `motor` actuator and an `encoder` sensor:
 
 ```elixir
-{:ok, msg} = BB.Message.new(
-  BB.Message.Actuator.Command.Position,
-  :shoulder,
-  position: 1.57
-)
-
-BB.PubSub.publish(MyRobot, [:actuator, :base_link, :shoulder, :pid], msg)
+setpoint_topic: [:actuator, :base_link, :shoulder, :pid],
+measurement_topic: [:sensor, :base_link, :shoulder, :encoder],
+output_topic: [:actuator, :base_link, :shoulder, :motor],
+output_frame_id: :shoulder,
 ```
 
-The controller will compute the PID output and publish velocity commands to the servo.
+Run the installer again with another `--name` for each further control loop. The [Getting Started tutorial](documentation/tutorials/01-getting-started.md) walks through the whole thing.
+
+Controllers are omitted in simulation by default. Add `simulation: :start` to the controller to run it under simulation.
+
+## Sending Setpoints
+
+Arm the robot, then publish position setpoints to the controller's setpoint topic:
+
+```elixir
+{:ok, cmd} = MyRobot.Robot.arm()
+{:ok, :armed, _opts} = BB.Command.await(cmd)
+
+{:ok, msg} =
+  BB.Message.new(
+    BB.Message.Actuator.Command.Position,
+    :shoulder,
+    position: 1.57
+  )
+
+BB.publish(MyRobot.Robot, [:actuator, :base_link, :shoulder, :pid], msg)
+```
+
+The controller will compute the PID output and publish velocity commands to the motor.
+
+## Tuning
+
+The gains are robot parameters, so you can change them on a running robot:
+
+```elixir
+BB.Parameter.set(MyRobot.Robot, [:config, :shoulder_pid, :kp], 2.0)
+```
 
 ## Configuration Options
 
@@ -171,8 +187,8 @@ Setpoint Topic ─────────────────────�
                                ┌─────────────────┐
 Measurement Topic ────────────►│ BB.PID.Controller│
 (configurable message/field)   │                  │
-                               │   PIDControl     │
-                               │   .step()        │
+                               │  BB.PID.Kernel   │
+                               │  (scalar / defn) │
                                └────────┬─────────┘
                                         │
                                         ▼
@@ -200,24 +216,28 @@ The controller validates configuration at init time:
 
 ## Common Use Cases
 
+Each of these is an installer run (`mix igniter.install bb_pid_controller --name <name>`) with its topics filled in. The `output_min`, `output_max` and `rate` lines are left out for brevity.
+
 ### Position Control with Velocity Output
 
 Use encoder feedback to control position, outputting velocity commands:
 
 ```elixir
-controller :joint_pid, {BB.PID.Controller,
-  kp: 5.0, ki: 0.5, kd: 0.1,
-  setpoint_topic: [:actuator, :joint, :pid],
-  setpoint_message: BB.Message.Actuator.Command.Position,
-  setpoint_path: [:position],
-  measurement_topic: [:sensor, :joint, :encoder],
-  measurement_message: BB.Message.Sensor.JointState,
-  measurement_path: [:positions, 0],
-  output_topic: [:actuator, :joint, :motor],
-  output_message: BB.Message.Actuator.Command.Velocity,
-  output_field: :velocity,
-  output_frame_id: :joint
-}
+controller :joint_pid,
+           {BB.PID.Controller,
+            kp: param([:config, :joint_pid, :kp]),
+            ki: param([:config, :joint_pid, :ki]),
+            kd: param([:config, :joint_pid, :kd]),
+            setpoint_topic: [:actuator, :joint, :pid],
+            setpoint_message: BB.Message.Actuator.Command.Position,
+            setpoint_path: [:position],
+            measurement_topic: [:sensor, :joint, :encoder],
+            measurement_message: BB.Message.Sensor.JointState,
+            measurement_path: [:positions, 0],
+            output_topic: [:actuator, :joint, :motor],
+            output_message: BB.Message.Actuator.Command.Velocity,
+            output_field: :velocity,
+            output_frame_id: :joint}
 ```
 
 ### Velocity Control with Effort Output
@@ -225,19 +245,21 @@ controller :joint_pid, {BB.PID.Controller,
 Use velocity feedback to control velocity, outputting effort commands:
 
 ```elixir
-controller :velocity_pid, {BB.PID.Controller,
-  kp: 1.0, ki: 0.1,
-  setpoint_topic: [:actuator, :wheel, :velocity_cmd],
-  setpoint_message: BB.Message.Actuator.Command.Velocity,
-  setpoint_path: [:velocity],
-  measurement_topic: [:sensor, :wheel, :encoder],
-  measurement_message: BB.Message.Sensor.JointState,
-  measurement_path: [:velocities, 0],
-  output_topic: [:actuator, :wheel, :motor],
-  output_message: BB.Message.Actuator.Command.Effort,
-  output_field: :effort,
-  output_frame_id: :wheel
-}
+controller :velocity_pid,
+           {BB.PID.Controller,
+            kp: param([:config, :velocity_pid, :kp]),
+            ki: param([:config, :velocity_pid, :ki]),
+            kd: param([:config, :velocity_pid, :kd]),
+            setpoint_topic: [:actuator, :wheel, :velocity_cmd],
+            setpoint_message: BB.Message.Actuator.Command.Velocity,
+            setpoint_path: [:velocity],
+            measurement_topic: [:sensor, :wheel, :encoder],
+            measurement_message: BB.Message.Sensor.JointState,
+            measurement_path: [:velocities, 0],
+            output_topic: [:actuator, :wheel, :motor],
+            output_message: BB.Message.Actuator.Command.Effort,
+            output_field: :effort,
+            output_frame_id: :wheel}
 ```
 
 ## Documentation

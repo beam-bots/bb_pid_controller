@@ -94,7 +94,7 @@ defmodule BB.PID.ControllerTest do
 
     on_exit(fn -> :telemetry.detach(handler_id) end)
 
-    assert_receive :controller_ticked, 1_000
+    assert_receive :controller_ticked
     :sys.get_state(controller)
 
     refute_received {:bb, [:actuator, :base_link, :joint1, :servo], _}
@@ -163,12 +163,41 @@ defmodule BB.PID.ControllerTest do
       BB.PubSub.publish(TestRobot, [:sensor, :base_link, :joint1, :encoder], measurement_msg)
 
       assert_receive {:bb, [:actuator, :base_link, :joint1, :servo],
-                      %BB.Message{payload: payload}},
-                     100
+                      %BB.Message{payload: payload}}
 
       assert %BB.Message.Actuator.Command.Velocity{velocity: velocity} = payload
       assert is_float(velocity)
       assert velocity > 0.0
+    end
+
+    test "output carries the robot's arm epoch so an actuator accepts it" do
+      start_supervised!(TestRobot)
+      :ok = BB.Safety.arm(TestRobot)
+      {:ok, epoch} = BB.Safety.epoch(TestRobot)
+
+      BB.PubSub.subscribe(TestRobot, [:actuator, :base_link, :joint1, :servo])
+
+      {:ok, setpoint_msg} =
+        BB.Message.new(
+          BB.Message.Actuator.Command.Position,
+          :joint1,
+          position: 1.0
+        )
+
+      BB.PubSub.publish(TestRobot, [:actuator, :base_link, :joint1, :pid], setpoint_msg)
+
+      {:ok, measurement_msg} =
+        BB.Message.new(
+          BB.Message.Sensor.JointState,
+          :joint1,
+          names: [:joint1],
+          positions: [0.0]
+        )
+
+      BB.PubSub.publish(TestRobot, [:sensor, :base_link, :joint1, :encoder], measurement_msg)
+
+      assert_receive {:bb, [:actuator, :base_link, :joint1, :servo],
+                      %BB.Message{arm_epoch: ^epoch}}
     end
 
     test "controller filters messages by type" do
@@ -259,7 +288,7 @@ defmodule BB.PID.ControllerTest do
 
       BB.PubSub.publish(TestRobot, [:sensor, :base_link, :joint1, :encoder], measurement_msg)
 
-      assert_receive {:bb, _, %BB.Message{payload: %{velocity: velocity}}}, 100
+      assert_receive {:bb, _, %BB.Message{payload: %{velocity: velocity}}}
       assert velocity > 0, "velocity should be positive when measurement < setpoint"
     end
 
@@ -287,7 +316,7 @@ defmodule BB.PID.ControllerTest do
 
       BB.PubSub.publish(TestRobot, [:sensor, :base_link, :joint1, :encoder], measurement_msg)
 
-      assert_receive {:bb, _, %BB.Message{payload: %{velocity: velocity}}}, 100
+      assert_receive {:bb, _, %BB.Message{payload: %{velocity: velocity}}}
       assert velocity <= 10.0, "velocity should be clamped to output_max"
     end
   end
@@ -519,7 +548,7 @@ defmodule BB.PID.ControllerTest do
 
       BB.PubSub.publish(IndexedPathRobot, [:sensor, :measurement], measurement_msg)
 
-      assert_receive {:bb, _, %BB.Message{payload: %{velocity: velocity}}}, 100
+      assert_receive {:bb, _, %BB.Message{payload: %{velocity: velocity}}}
       assert velocity > 0.0, "error = 1.5 - 1.0 = 0.5, so velocity should be positive"
     end
   end
