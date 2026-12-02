@@ -75,9 +75,9 @@ if Code.ensure_loaded?(Igniter) do
 
     defp param_group_body do
       """
-      param :kp, type: :float, default: 1.0, doc: "Proportional gain"
-      param :ki, type: :float, default: 0.0, doc: "Integral gain"
-      param :kd, type: :float, default: 0.0, doc: "Derivative gain"
+      param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
       """
     end
 

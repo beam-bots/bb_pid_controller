@@ -52,7 +52,17 @@ defmodule Mix.Tasks.BbPidController.InstallTest do
       |> assert_has_patch("lib/test/robot.ex", """
       + |    group :config do
       + |      group :pid do
-      + |        param :kp, type: :float, default: 1.0, doc: "Proportional gain"
+      + |        param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      """)
+    end
+
+    test "bounds every gain at zero" do
+      project_with_robot()
+      |> Igniter.compose_task("bb_pid_controller.install")
+      |> assert_has_patch("lib/test/robot.ex", """
+      + |        param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      + |        param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      + |        param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
       """)
     end
 
