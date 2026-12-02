@@ -68,9 +68,9 @@ end
 parameters do
   group :config do
     group :shoulder_pid do
-      param :kp, type: :float, default: 1.0, doc: "Proportional gain"
-      param :ki, type: :float, default: 0.0, doc: "Integral gain"
-      param :kd, type: :float, default: 0.0, doc: "Derivative gain"
+      param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
     end
   end
 end
@@ -187,8 +187,8 @@ Setpoint Topic ─────────────────────�
                                ┌─────────────────┐
 Measurement Topic ────────────►│ BB.PID.Controller│
 (configurable message/field)   │                  │
-                               │   PIDControl     │
-                               │   .step()        │
+                               │  BB.PID.Kernel   │
+                               │  (scalar / defn) │
                                └────────┬─────────┘
                                         │
                                         ▼

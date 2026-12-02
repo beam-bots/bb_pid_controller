@@ -82,33 +82,56 @@ The `*_path` options support atoms (field names) and integers (list indices):
 
 ## Example Usage
 
+`mix igniter.install bb_pid_controller --name shoulder_pid` generates the controller and its `[:config, :shoulder_pid]` parameter group, with `:TODO` topics. Filled in for a `shoulder` joint:
+
 ```elixir
-defmodule MyRobot do
+defmodule MyRobot.Robot do
   use BB
 
-  controller :shoulder_pid, {BB.PID.Controller,
-    kp: 2.0, ki: 0.1, kd: 0.05,
-    output_min: -1.0, output_max: 1.0,
+  controllers do
+    controller :shoulder_pid,
+               {BB.PID.Controller,
+                kp: param([:config, :shoulder_pid, :kp]),
+                ki: param([:config, :shoulder_pid, :ki]),
+                kd: param([:config, :shoulder_pid, :kd]),
+                output_min: -1.0,
+                output_max: 1.0,
+                setpoint_topic: [:actuator, :base_link, :shoulder, :pid],
+                setpoint_message: BB.Message.Actuator.Command.Position,
+                setpoint_path: [:position],
+                measurement_topic: [:sensor, :base_link, :shoulder, :encoder],
+                measurement_message: BB.Message.Sensor.JointState,
+                measurement_path: [:positions, 0],
+                output_topic: [:actuator, :base_link, :shoulder, :motor],
+                output_message: BB.Message.Actuator.Command.Velocity,
+                output_field: :velocity,
+                output_frame_id: :shoulder,
+                rate: 100}
+  end
 
-    setpoint_topic: [:actuator, :base_link, :shoulder, :pid],
-    setpoint_message: BB.Message.Actuator.Command.Position,
-    setpoint_path: [:position],
-
-    measurement_topic: [:sensor, :base_link, :shoulder, :encoder],
-    measurement_message: BB.Message.Sensor.JointState,
-    measurement_path: [:positions, 0],
-
-    output_topic: [:actuator, :base_link, :shoulder, :servo],
-    output_message: BB.Message.Actuator.Command.Velocity,
-    output_field: :velocity,
-    output_frame_id: :shoulder,
-
-    rate: 100
-  }
+  parameters do
+    group :config do
+      group :shoulder_pid do
+        param :kp, type: :float, default: 2.0, min: 0.0, doc: "Proportional gain"
+        param :ki, type: :float, default: 0.1, min: 0.0, doc: "Integral gain"
+        param :kd, type: :float, default: 0.05, min: 0.0, doc: "Derivative gain"
+      end
+    end
+  end
 
   topology do
     link :base_link do
-      joint :shoulder, type: :revolute do
+      joint :shoulder do
+        type :revolute
+
+        limit lower: ~u(-90 degree),
+              upper: ~u(90 degree),
+              velocity: ~u(90 degree_per_second),
+              effort: ~u(2 newton_meter)
+
+        actuator :motor, MyMotorDriver
+        sensor :encoder, MyEncoder
+
         link :upper_arm do
         end
       end

@@ -76,15 +76,15 @@ end
 parameters do
   group :config do
     group :shoulder_pid do
-      param :kp, type: :float, default: 1.0, doc: "Proportional gain"
-      param :ki, type: :float, default: 0.0, doc: "Integral gain"
-      param :kd, type: :float, default: 0.0, doc: "Derivative gain"
+      param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
     end
   end
 end
 ```
 
-The gains are not written into the controller. Each one is a `param/1` reference to a robot parameter, so you can change them while the robot runs. The topics are `:TODO` placeholders, because the installer doesn't know which joint you want to control.
+The gains are not written into the controller. Each one is a `param/1` reference to a robot parameter, so you can change them while the robot runs. `min: 0.0` means a negative gain is refused. The topics are `:TODO` placeholders, because the installer doesn't know which joint you want to control.
 
 The robot compiles as it is, but the controller listens to and publishes on the topic `[:TODO]`, so it does nothing useful yet.
 
@@ -160,9 +160,9 @@ The controller now:
 parameters do
   group :config do
     group :shoulder_pid do
-      param :kp, type: :float, default: 2.0, doc: "Proportional gain"
-      param :ki, type: :float, default: 0.1, doc: "Integral gain"
-      param :kd, type: :float, default: 0.05, doc: "Derivative gain"
+      param :kp, type: :float, default: 2.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.1, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.05, min: 0.0, doc: "Derivative gain"
     end
   end
 end
@@ -384,15 +384,15 @@ This adds an `:elbow_pid` controller with its own `:TODO` topics, and an `:elbow
 parameters do
   group :config do
     group :shoulder_pid do
-      param :kp, type: :float, default: 2.0, doc: "Proportional gain"
-      param :ki, type: :float, default: 0.1, doc: "Integral gain"
-      param :kd, type: :float, default: 0.05, doc: "Derivative gain"
+      param :kp, type: :float, default: 2.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.1, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.05, min: 0.0, doc: "Derivative gain"
     end
 
     group :elbow_pid do
-      param :kp, type: :float, default: 1.0, doc: "Proportional gain"
-      param :ki, type: :float, default: 0.0, doc: "Integral gain"
-      param :kd, type: :float, default: 0.0, doc: "Derivative gain"
+      param :kp, type: :float, default: 1.0, min: 0.0, doc: "Proportional gain"
+      param :ki, type: :float, default: 0.0, min: 0.0, doc: "Integral gain"
+      param :kd, type: :float, default: 0.0, min: 0.0, doc: "Derivative gain"
     end
   end
 end
