@@ -170,6 +170,36 @@ defmodule BB.PID.ControllerTest do
       assert velocity > 0.0
     end
 
+    test "output carries the robot's arm epoch so an actuator accepts it" do
+      start_supervised!(TestRobot)
+      :ok = BB.Safety.arm(TestRobot)
+      {:ok, epoch} = BB.Safety.epoch(TestRobot)
+
+      BB.PubSub.subscribe(TestRobot, [:actuator, :base_link, :joint1, :servo])
+
+      {:ok, setpoint_msg} =
+        BB.Message.new(
+          BB.Message.Actuator.Command.Position,
+          :joint1,
+          position: 1.0
+        )
+
+      BB.PubSub.publish(TestRobot, [:actuator, :base_link, :joint1, :pid], setpoint_msg)
+
+      {:ok, measurement_msg} =
+        BB.Message.new(
+          BB.Message.Sensor.JointState,
+          :joint1,
+          names: [:joint1],
+          positions: [0.0]
+        )
+
+      BB.PubSub.publish(TestRobot, [:sensor, :base_link, :joint1, :encoder], measurement_msg)
+
+      assert_receive {:bb, [:actuator, :base_link, :joint1, :servo],
+                      %BB.Message{arm_epoch: ^epoch}}
+    end
+
     test "controller filters messages by type" do
       start_supervised!(TestRobot)
 

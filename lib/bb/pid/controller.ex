@@ -285,9 +285,19 @@ defmodule BB.PID.Controller do
     end)
   end
 
+  # Actuators refuse a command without the current arm epoch. `BB.Actuator`'s
+  # send functions would stamp it, but they're tied to one message type and an
+  # actuator's address, while the output here is any message on any topic. An
+  # unarmed robot has no epoch, and the actuator refuses the command either way.
   defp build_output_message(output_value, state) do
-    BB.Message.new!(state.output_message, state.output_frame_id, [
-      {state.output_field, output_value}
-    ])
+    message =
+      BB.Message.new!(state.output_message, state.output_frame_id, [
+        {state.output_field, output_value}
+      ])
+
+    case BB.Safety.epoch(state.bb.robot) do
+      {:ok, epoch} -> %{message | arm_epoch: epoch}
+      :error -> message
+    end
   end
 end
