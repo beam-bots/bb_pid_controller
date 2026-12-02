@@ -9,7 +9,7 @@ defmodule BB.PID.Controller.MixProject do
   PID controller for Beam Bots.
   """
 
-  @version "0.3.3"
+  @version "0.4.0"
 
   def project do
     [

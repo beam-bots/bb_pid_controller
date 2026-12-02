@@ -11,6 +11,17 @@ See [Conventional Commits](Https://conventionalcommits.org) for commit guideline
 
 <!-- changelog -->
 
+## [v0.4.0](https://github.com/beam-bots/bb_pid_controller/compare/v0.3.3...v0.4.0) (2026-12-02)
+
+
+
+### Bug Fixes:
+
+* fix: require `bb` 0.35 so the installer's robot compiles (#151) by James Harton
+* fix: give the controller tests' `assert_receive` a CI-safe bound (#151) by James Harton
+* fix: stamp the controller's output with the robot's arm epoch (#151) by James Harton
+* fix: bound the installer's PID gains at zero (#151) by James Harton
+
 ## [v0.3.3](https://github.com/beam-bots/bb_pid_controller/compare/v0.3.2...v0.3.3) (2026-09-23)
 
 
